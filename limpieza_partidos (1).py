@@ -342,14 +342,35 @@ print(partidos.isna().sum())
 print("\nÍNDICE ÚNICO:")
 print(partidos.index.is_unique)
 
-# Apartado 4: detectamos resultados de tandas sospechosamente altos.
-# El umbral es de revisión, no un límite reglamentario.
-# Conservamos los valores originales porque no hay una fuente
-# que permita confirmar su corrección.
-penaltis_sospechosos = ((partidos["penalty_local"] > 10) | (partidos["penalty_visitante"] > 10))
+# Apartado 4: contrastamos las tandas anómalas con el registro de eventos.
+# Solo contamos goles de tanda; los goles normales y los fallos no suman.
+registro_tandas = pd.read_csv(carpeta / "2026match_register.csv", sep=";")
+registro_tandas = registro_tandas.drop_duplicates()
+goles_tanda = registro_tandas[
+    registro_tandas["event_type"] == "Penalty Shootout Goal"
+].groupby(["match_id", "team_id"]).size()
 
-print("\nTANDAS CON VALORES QUE REQUIEREN REVISIÓN:")
-print(partidos.loc[penaltis_sospechosos, ["penalty_local", "penalty_visitante"]])
+# En los partidos 75, 86 y 96, los goles registrados respaldan 3-4, 2-4 y 4-3.
+# No dividimos todos los valores por diez: usamos el recuento de eventos.
+for identificador in [75, 86, 96]:
+    fila_original = partidos_limpios.loc[
+        partidos_limpios["match_id"] == identificador
+    ].iloc[0]
+    for lado, columna in [("home", "penalty_local"), ("away", "penalty_visitante")]:
+        equipo = fila_original[f"{lado}_team_id"]
+        partidos.loc[identificador, columna] = goles_tanda.loc[identificador, equipo]
+
+print("\nTANDAS CORREGIDAS SEGÚN LOS EVENTOS:")
+print(partidos.loc[[75, 86, 96], ["penalty_local", "penalty_visitante"]])
+
+# Partido 76: los eventos disponibles registran 2 goles por equipo.
+# Falta el evento 599 en la secuencia, y el recuento empata la tanda.
+# No podemos confirmar el resultado 2-3 ni reconstruir el evento ausente.
+# Conservamos los valores originales 20-30 y documentamos la discrepancia.
+# También falta el evento 588 del partido 75: los recuentos son evidencia
+# de los goles presentes, no una garantía de integridad de todo el registro.
+print("\nPARTIDO 76: RESULTADO DE TANDA SIN CONFIRMAR (ORIGINAL CONSERVADO):")
+print(partidos.loc[[76], ["penalty_local", "penalty_visitante"]])
 
 # Apartado 8: exportamos el DataFrame a Excel junto al script.
 ruta_excel = Path(__file__).resolve().parent / "partidosWC26.xlsx"
