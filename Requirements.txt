@@ -1,0 +1,10 @@
+REQUIREMENTS:
+
+pandas
+numpy
+openpyxl
+requests
+streamlit
+plotly
+scipy
+urllib3
